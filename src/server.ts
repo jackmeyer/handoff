@@ -21,7 +21,7 @@ export type Config = {
   /** Only set this when a reverse proxy really is in front: it makes X-Forwarded-For
    *  authoritative for req.ip, which the login throttle keys on. Left off, any client
    *  could spoof the header and get a fresh throttle bucket per request. */
-  trustProxy?: boolean | string;
+  trustProxy?: boolean | string | number;
   /** Extra Host values to accept, beyond publicUrl, localhost and bare IPs. */
   allowedHosts?: string[];
 };
@@ -823,7 +823,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // Set TRUST_PROXY=1 only when a reverse proxy terminates TLS in front of this.
     // It is what restores req.secure (so session cookies get the Secure flag) and
     // the caller's real IP for the login throttle.
-    trustProxy: process.env.TRUST_PROXY ? true : false,
+    // One hop, not `true`: that would take the leftmost X-Forwarded-For entry, which
+    // the client controls, and let anyone dodge the login throttle.
+    trustProxy: process.env.TRUST_PROXY ? 1 : false,
     allowedHosts: process.env.ALLOWED_HOSTS?.split(',')
       .map((h) => h.trim())
       .filter(Boolean),
