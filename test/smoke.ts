@@ -44,7 +44,7 @@ for (let i = 0; i < 8; i++) {
 
 const PASSWORD = 'correct-horse';
 // trustProxy so the throttle checks below can present distinct client IPs.
-const { app, db, sweep } = createApp({ dataDir, libraryDir, adminPassword: PASSWORD, trustProxy: true });
+const { app, db, sweep } = createApp({ dataDir, libraryDir, adminPassword: PASSWORD, trustProxy: 1 });
 const server = app.listen(0);
 await new Promise((r) => server.once('listening', r));
 const port = (server.address() as { port: number }).port;
@@ -110,6 +110,10 @@ assert.ok(
 
 // Sequential guesses from one IP are gated too, not merely counted.
 assert.equal((await from('203.0.113.5', 'nope')).status, 429, 'the gate stays shut while the delay runs');
+
+// A proxy appends the real client to X-Forwarded-For, so everything left of the last
+// entry is whatever the attacker sent. Forging it must not buy a fresh bucket.
+assert.equal((await from('192.0.2.99, 203.0.113.5', 'nope')).status, 429, 'a forged X-Forwarded-For prefix does not reset the gate');
 
 // ...and one attacker must never lock the real admin out. That is why the throttle
 // is keyed per IP: a global one would let anyone hold the door shut.
